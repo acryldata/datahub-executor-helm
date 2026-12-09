@@ -1,11 +1,23 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Copy to .github/dependabot.yml in a participating repo, in its batch PR (playbook §3).
+# Weekly github-actions updates with a 7-day cooldown and the gha-upgrade label
+# (decisions 10 and 29). If the repo has composite actions under .github/actions/,
+# replace `directory: /` with
+#   directories: ["/", "/.github/actions/*"]
+# since `/` alone doesn't cover them.
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  # Keeps the SHA-pinned actions current; Dependabot reads the `# vX.Y.Z` comment.
+  # Same settings as the other repos in acryldata/gha-upgrades (decisions 10 and 29).
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
+    # Wait 7 days after a release before proposing it (supply-chain mitigation).
+    cooldown:
+      default-days: 7
+    # Custom labels replace Dependabot's defaults, so keep those and add
+    # gha-upgrade for scripts/status.
+    labels:
+      - "dependencies"
+      - "github_actions"
+      - "gha-upgrade"
