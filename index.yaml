@@ -3,9 +3,9 @@ entries:
   datahub-executor-worker:
   - apiVersion: v2
     appVersion: 2.5.0
-    created: "2026-12-09T09:05:51.406932507Z"
+    created: "2026-12-10T05:55:23.320502975Z"
     description: A Helm chart for datahub-executor-worker
-    digest: ab9bdbb20d4999eba7d5e95a5afaa574d65654431921333d97655273ca216236
+    digest: 1719d6a5b35be6e9711e2803dfd62b30fe42be748ce7394618f2b0348b2e83e4
     maintainers:
     - email: datahub@acryl.io
       name: DataHub
@@ -1041,4 +1041,4 @@ entries:
     urls:
     - https://executor-helm.acryl.io/datahub-executor-worker-0.0.6.tgz
     version: 0.0.6
-generated: "2026-12-09T09:05:51.40570157Z"
+generated: "2026-12-10T05:55:23.319791211Z"
