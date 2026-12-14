@@ -1,13 +1,8 @@
-# Copy to .github/dependabot.yml in a participating repo, in its batch PR (playbook §3).
-# Weekly github-actions updates with a 7-day cooldown and the gha-upgrade label
-# (decisions 10 and 29). If the repo has composite actions under .github/actions/,
-# replace `directory: /` with
-#   directories: ["/", "/.github/actions/*"]
-# since `/` alone doesn't cover them.
+# Dependabot for this repo: weekly GitHub Actions updates, proposed 7 days after each
+# release, labelled gha-upgrade.
 version: 2
 updates:
   # Keeps the SHA-pinned actions current; Dependabot reads the `# vX.Y.Z` comment.
-  # Same settings as the other repos in acryldata/gha-upgrades (decisions 10 and 29).
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -16,7 +11,7 @@ updates:
     cooldown:
       default-days: 7
     # Custom labels replace Dependabot's defaults, so keep those and add
-    # gha-upgrade for scripts/status.
+    # gha-upgrade, which marks GitHub Actions upgrade PRs.
     labels:
       - "dependencies"
       - "github_actions"
