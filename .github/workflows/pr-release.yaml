@@ -24,17 +24,22 @@ jobs:
       - name: Extract branch name
         shell: bash
         run: |
-          echo "branch=${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}" >> $GITHUB_OUTPUT
-          echo "commit=$(echo ${{ github.sha }} | cut -c -7 )" >> $GITHUB_OUTPUT
+          echo "branch=${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}" >> "$GITHUB_OUTPUT"
+          echo "commit=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
         id: extract_branch
 
+      # The branch name comes in through env, never spliced into the script: git allows
+      # characters like $, ( and ) in branch names.
       - name: Debug step
+        env:
+          BRANCH: ${{ steps.extract_branch.outputs.branch }}
+          COMMIT: ${{ steps.extract_branch.outputs.commit }}
         run: |
-          echo "Branch: ${{ steps.extract_branch.outputs.branch }}"
-          echo "Commit: ${{ steps.extract_branch.outputs.commit }}"
-          echo "Sha: ${{ github.sha }}"
-          echo "Latest Chart version: 0.0.0-${{ steps.extract_branch.outputs.branch }}"
-          echo "Specific Chart version: 0.0.0-${{ steps.extract_branch.outputs.branch }}-${{ steps.extract_branch.outputs.commit }}"
+          echo "Branch: ${BRANCH}"
+          echo "Commit: ${COMMIT}"
+          echo "Sha: ${GITHUB_SHA}"
+          echo "Latest Chart version: 0.0.0-${BRANCH}"
+          echo "Specific Chart version: 0.0.0-${BRANCH}-${COMMIT}"
 
       - name: Publish Helm charts for specific commit
         uses: stefanprodan/helm-gh-pages@0ad2bb377311d61ac04ad9eb6f252fb68e207260 # v1.7.0
