@@ -25,32 +25,47 @@ jobs:
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
-      - name: Extract branch name
-        shell: bash
-        run: |
-          echo "branch=$(echo ${{ github.event.inputs.branch }})" >> $GITHUB_OUTPUT
-        id: extract_branch
-
       - name: Download YQ
         uses: chrisdickinson/setup-yq@3d931309f27270ebbafd53f2daee773a82ea1822 # v1.0.1
         with:
           yq-version: v4.28.2
 
-      - name: Debug step
-        run: |
-          echo "Branch: ${{ steps.extract_branch.outputs.branch }}"
-          echo "Chart version: 0.0.0-${{ steps.extract_branch.outputs.branch }}"
-          cat pr/index.yaml | yq '.entries.datahub-executor-worker[] | select(.version | test("${{ steps.extract_branch.outputs.branch }}"))'
-          find pr/ -name '*${{ steps.extract_branch.outputs.branch }}*'
-
       - name: Delete PR Helm charts
+        env:
+          BRANCH: ${{ inputs.branch }}
         run: |
-          cat pr/index.yaml | yq 'del(.entries.datahub-executor-worker[] | select(.version | test("${{ steps.extract_branch.outputs.branch }}")))' > pr/index.yaml
-          git status
-          git ls-files --deleted | xargs git add --all
+          # pr-release.yaml publishes a branch's charts as versions 0.0.0-<slug> and
+          # 0.0.0-<slug>-<7-hex commit>. Same slug rule as there; keep the two in sync:
+          # every character a semver prerelease can't hold becomes '-', and leading and
+          # trailing '-' are dropped (feature/x -> feature-x).
+          slug="$(printf '%s' "$BRANCH" | sed -E 's/[^0-9A-Za-z-]/-/g; s/^-+//; s/-+$//')"
+          if [ -z "$slug" ]; then
+            printf '::error::Not a branch whose PR charts can exist: %q\n' "$BRANCH"
+            exit 1
+          fi
+          # Match the two versions exactly; the branch name is never part of a regex.
+          export VERSION="0.0.0-${slug}"
+          match='.version == strenv(VERSION) or ((.version | test("-[0-9a-f]{7}$")) and (.version | sub("-[0-9a-f]{7}$"; "")) == strenv(VERSION))'
+          versions="$(yq ".entries.datahub-executor-worker[] | select(${match}) | .version" pr/index.yaml)"
+          if [ -z "$versions" ]; then
+            echo "::error::No PR charts found for branch ${slug}"
+            exit 1
+          fi
+          echo "Deleting versions:"
+          echo "$versions"
+          # Remove the packaged chart of each entry deleted below (pr-release.yaml names
+          # them datahub-executor-worker-<version>.tgz).
+          for version in $versions; do
+            git rm -q --ignore-unmatch -- "pr/datahub-executor-worker-${version}.tgz"
+          done
+          # Write to a temp file, then move it into place: redirecting straight back to
+          # pr/index.yaml truncates it before yq has read it.
+          tmp="$(mktemp pr/index.yaml.XXXXXX)"
+          yq "del(.entries.datahub-executor-worker[] | select(${match}))" pr/index.yaml > "$tmp"
+          mv "$tmp" pr/index.yaml
           # Ensure that apiVersion exists
           yq -i '.apiVersion = "v1"' pr/index.yaml
           git add pr/index.yaml
           git status
-          git commit -m "Deleted all Helm charts from branch: ${{ steps.extract_branch.outputs.branch }}"
+          git commit -m "Deleted all Helm charts from branch: ${slug}"
           git push
