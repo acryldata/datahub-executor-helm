@@ -24,7 +24,18 @@ jobs:
       - name: Extract branch name
         shell: bash
         run: |
-          echo "branch=${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}" >> "$GITHUB_OUTPUT"
+          branch="${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}"
+          # Chart versions are 0.0.0-<slug> and 0.0.0-<slug>-<commit>, so the slug may only
+          # hold what a semver prerelease can: every other character becomes '-', and
+          # leading and trailing '-' are dropped (feature/x -> feature-x). Different branch
+          # names can give the same slug. pr-delete.yaml applies the same rule; keep the
+          # two in sync.
+          slug="$(printf '%s' "$branch" | sed -E 's/[^0-9A-Za-z-]/-/g; s/^-+//; s/-+$//')"
+          if [ -z "$slug" ]; then
+            printf '::error::Branch name gives an empty chart version: %q\n' "$branch"
+            exit 1
+          fi
+          echo "branch=${slug}" >> "$GITHUB_OUTPUT"
           echo "commit=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
         id: extract_branch
 

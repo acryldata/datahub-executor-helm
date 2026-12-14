@@ -34,19 +34,21 @@ jobs:
         env:
           BRANCH: ${{ inputs.branch }}
         run: |
-          # pr-release.yaml publishes a branch's charts as versions 0.0.0-<branch> and
-          # 0.0.0-<branch>-<7-hex commit>, so a branch name here can only hold what a
-          # semver prerelease can: letters, digits, '-' and '.'.
-          if ! [[ "$BRANCH" =~ ^[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$ ]]; then
+          # pr-release.yaml publishes a branch's charts as versions 0.0.0-<slug> and
+          # 0.0.0-<slug>-<7-hex commit>. Same slug rule as there; keep the two in sync:
+          # every character a semver prerelease can't hold becomes '-', and leading and
+          # trailing '-' are dropped (feature/x -> feature-x).
+          slug="$(printf '%s' "$BRANCH" | sed -E 's/[^0-9A-Za-z-]/-/g; s/^-+//; s/-+$//')"
+          if [ -z "$slug" ]; then
             printf '::error::Not a branch whose PR charts can exist: %q\n' "$BRANCH"
             exit 1
           fi
           # Match the two versions exactly; the branch name is never part of a regex.
-          export VERSION="0.0.0-${BRANCH}"
+          export VERSION="0.0.0-${slug}"
           match='.version == strenv(VERSION) or ((.version | test("-[0-9a-f]{7}$")) and (.version | sub("-[0-9a-f]{7}$"; "")) == strenv(VERSION))'
           versions="$(yq ".entries.datahub-executor-worker[] | select(${match}) | .version" pr/index.yaml)"
           if [ -z "$versions" ]; then
-            echo "::error::No PR charts found for branch ${BRANCH}"
+            echo "::error::No PR charts found for branch ${slug}"
             exit 1
           fi
           echo "Deleting versions:"
@@ -65,5 +67,5 @@ jobs:
           yq -i '.apiVersion = "v1"' pr/index.yaml
           git add pr/index.yaml
           git status
-          git commit -m "Deleted all Helm charts from branch: ${BRANCH}"
+          git commit -m "Deleted all Helm charts from branch: ${slug}"
           git push
