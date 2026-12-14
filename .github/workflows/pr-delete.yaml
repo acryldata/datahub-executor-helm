@@ -45,7 +45,11 @@ jobs:
 
       - name: Delete PR Helm charts
         run: |
-          cat pr/index.yaml | yq 'del(.entries.datahub-executor-worker[] | select(.version | test("${{ steps.extract_branch.outputs.branch }}")))' > pr/index.yaml
+          # Write to a temp file, then move it into place: redirecting straight back to
+          # pr/index.yaml truncates it before yq has read it.
+          tmp="$(mktemp pr/index.yaml.XXXXXX)"
+          yq 'del(.entries.datahub-executor-worker[] | select(.version | test("${{ steps.extract_branch.outputs.branch }}")))' pr/index.yaml > "$tmp"
+          mv "$tmp" pr/index.yaml
           git status
           git ls-files --deleted | xargs git add --all
           # Ensure that apiVersion exists
