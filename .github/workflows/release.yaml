@@ -8,6 +8,9 @@ on:
       - '**.md'
       - 'LICENSE'
       - 'NOTICE'
+      # CI-only changes don't change a chart; publishing on them re-packages the
+      # current chart version with a new digest.
+      - '.github/**'
   workflow_dispatch:
 
 jobs:
